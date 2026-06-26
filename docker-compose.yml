@@ -8,3 +8,18 @@ services:
     environment:
       - NODE_ENV=production
       - PUBLIC_URL=http://localhost:3000
+    # The SQLite database is stored at /app/data/app.db (DATABASE_URL is set in
+    # the Dockerfile). Mounting a named volume here is what makes the data
+    # survive `docker compose down` / `up` and image rebuilds.
+    volumes:
+      - sqlite-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  sqlite-data:

@@ -11,3 +11,10 @@ node_modules
 **/.react-router
 .turbo
 **/.turbo
+
+# Local data / SQLite database files — never copy these into the image
+data
+**/*.db
+**/*.db-journal
+**/*.sqlite
+**/*.sqlite3
