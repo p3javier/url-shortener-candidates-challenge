@@ -54,7 +54,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     message = error.status === 404 ? "404" : "Error";
     details =
       error.status === 404
-        ? "The requested page could not be found."
+        ? "We couldn't find a link for that short code."
         : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
@@ -62,11 +62,17 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
+    <main className="bg-background flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+      <h1 className="text-4xl font-semibold tracking-tight">{message}</h1>
+      <p className="text-muted-foreground">{details}</p>
+      <a
+        href="/"
+        className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors"
+      >
+        Back to home
+      </a>
       {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
+        <pre className="bg-muted mt-4 w-full max-w-2xl overflow-x-auto rounded-lg p-4 text-left text-xs">
           <code>{stack}</code>
         </pre>
       )}

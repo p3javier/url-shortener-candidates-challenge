@@ -1,17 +1,43 @@
-import { Form, useActionData } from "react-router";
+import { useActionData } from "react-router";
+import { Link2 } from "lucide-react";
+
 import type { Route } from "./+types/_index";
 import { InvalidUrlError } from "@url-shortener/engine";
 import { urlShortener } from "~/lib/url-shortener.server";
-import { buildShortUrl, getBaseUrl } from "~/lib/config.server";
+import { buildShortUrl } from "~/lib/config.server";
+import { Card, CardContent } from "~/components/ui/card";
+import { ShortenForm } from "~/components/shorten-form";
+import { ResultCard } from "~/components/result-card";
+import { UrlList, type UrlListItem } from "~/components/url-list";
 
-type ActionData = { shortenedUrl?: string; error?: string };
+// Formatting the date on the server with a fixed locale keeps SSR and client
+// output identical (no hydration mismatch).
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
-export function loader() {
-  const base = getBaseUrl();
-  return {
-    baseUrl: base ? `${base}/s/` : "-",
-  };
+export function meta(_: Route.MetaArgs) {
+  return [
+    { title: "URL Shortener" },
+    { name: "description", content: "Shorten your URLs quickly and easily" },
+  ];
 }
+
+export async function loader() {
+  const urls = await urlShortener.list();
+  const items: UrlListItem[] = urls.map((url) => ({
+    shortCode: url.shortCode,
+    shortUrl: buildShortUrl(url.shortCode),
+    originalUrl: url.originalUrl,
+    clickCount: url.clickCount,
+    createdAt: dateFormatter.format(url.createdAt),
+  }));
+  return { items };
+}
+
+type ActionData = { shortUrl?: string; error?: string };
 
 export async function action({
   request,
@@ -21,7 +47,7 @@ export async function action({
 
   try {
     const shortened = await urlShortener.shorten(url);
-    return { shortenedUrl: buildShortUrl(shortened.shortCode) };
+    return { shortUrl: buildShortUrl(shortened.shortCode) };
   } catch (error) {
     if (error instanceof InvalidUrlError) {
       return { error: error.message };
@@ -31,69 +57,49 @@ export async function action({
   }
 }
 
-export function meta({}: Route.MetaArgs) {
-  return [
-    { title: "URL Shortener" },
-    { name: "description", content: "Shorten your URLs quickly and easily" },
-  ];
-}
-
 export default function Index({ loaderData }: Route.ComponentProps) {
-  const { baseUrl } = loaderData;
+  const { items } = loaderData;
   const actionData = useActionData<typeof action>();
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-lime-400 via-pink-500 to-cyan-300">
-      <div className="bg-yellow-300 p-12 rounded-none border-8 border-dashed border-purple-600 w-full max-w-lg rotate-1 shadow-2xl shadow-red-500">
-        <h1 className="text-4xl font-mono italic text-center mb-8 text-fuchsia-600 underline decoration-wavy decoration-green-500 tracking-widest">
-          ~*~ URL Shortener ~*~
-        </h1>
-
-        <Form method="post" className="flex flex-col gap-6">
-          <input
-            type="text"
-            name="url"
-            placeholder="Enter your URL here..."
-            required
-            className="w-full px-4 py-3 text-base bg-orange-200 border-4 border-blue-600 text-purple-800 placeholder-red-400 rounded focus:outline-none"
-          />
-
-          <div>
-            <button
-              type="submit"
-              className="w-full px-4 py-3 text-base bg-red-500 hover:bg-lime-500 text-yellow-200 border-4 border-teal-400 rounded-full skew-x-3 cursor-pointer"
-            >
-              ★ SHORTEN IT ★
-            </button>
-            <p className="text-sm text-indigo-800 mt-3 text-center font-bold bg-cyan-200 p-2 border-2 border-dotted border-orange-500">
-              Your shortened URL will start with {baseUrl}
+    <main className="from-background to-muted/40 min-h-screen bg-gradient-to-b">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-12 sm:py-16">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <div className="bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-xl shadow-sm">
+            <Link2 className="size-6" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              URL Shortener
+            </h1>
+            <p className="text-muted-foreground">
+              Paste a long URL and get a short, shareable link.
             </p>
           </div>
-        </Form>
+        </header>
 
-        {actionData?.shortenedUrl && (
-          <div className="mt-8 p-4 bg-violet-400 rounded-3xl border-4 border-double border-yellow-500 -rotate-1">
-            <p className="text-lg text-lime-300 mb-2 font-black uppercase">
-              Your shortened URL:
-            </p>
-            <a
-              href={actionData.shortenedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-red-200 break-all font-mono text-xl hover:text-blue-900 bg-pink-600 p-2 block"
-            >
-              {actionData.shortenedUrl}
-            </a>
-          </div>
-        )}
+        <Card>
+          <CardContent>
+            <ShortenForm error={actionData?.error} />
+            {actionData?.shortUrl ? (
+              <ResultCard shortUrl={actionData.shortUrl} />
+            ) : null}
+          </CardContent>
+        </Card>
 
-        {actionData?.error && (
-          <div className="mt-8 p-4 bg-lime-500 rounded-none border-8 border-solid border-red-700">
-            <p className="text-2xl text-blue-800 font-black">
-              {actionData.error}
-            </p>
+        <section className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-medium">Your links</h2>
+            <span className="text-muted-foreground text-sm">
+              {items.length} total
+            </span>
           </div>
-        )}
+          <Card>
+            <CardContent className="px-2 sm:px-4">
+              <UrlList items={items} />
+            </CardContent>
+          </Card>
+        </section>
       </div>
     </main>
   );
