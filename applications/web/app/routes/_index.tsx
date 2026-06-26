@@ -1,32 +1,34 @@
 import { Form, useActionData } from "react-router";
 import type { Route } from "./+types/_index";
-import {
-  baseUrl,
-  shortenedUrls,
-  generateShortCode,
-} from "@url-shortener/engine";
+import { InvalidUrlError } from "@url-shortener/engine";
+import { urlShortener } from "~/lib/url-shortener.server";
+import { buildShortUrl, getBaseUrl } from "~/lib/config.server";
+
+type ActionData = { shortenedUrl?: string; error?: string };
 
 export function loader() {
+  const base = getBaseUrl();
   return {
-    baseUrl: baseUrl ? baseUrl + "/s/" : "-",
+    baseUrl: base ? `${base}/s/` : "-",
   };
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function action({
+  request,
+}: Route.ActionArgs): Promise<ActionData> {
   const formData = await request.formData();
-  const url = formData.get("url") as string;
+  const url = String(formData.get("url") ?? "");
 
-  if (!url) {
-    return { error: "URL is required" };
+  try {
+    const shortened = await urlShortener.shorten(url);
+    return { shortenedUrl: buildShortUrl(shortened.shortCode) };
+  } catch (error) {
+    if (error instanceof InvalidUrlError) {
+      return { error: error.message };
+    }
+    console.error("Failed to shorten URL:", error);
+    return { error: "Something went wrong. Please try again." };
   }
-
-  const shortCode = generateShortCode();
-
-  shortenedUrls.set(shortCode, url);
-
-  return {
-    shortenedUrl: `${baseUrl}/s/${shortCode}`,
-  };
 }
 
 export function meta({}: Route.MetaArgs) {
